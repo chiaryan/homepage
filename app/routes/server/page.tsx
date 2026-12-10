@@ -1,8 +1,8 @@
-import { LoaderCircleIcon, PowerIcon, User2 } from "lucide-react";
+import { Copy, LoaderCircleIcon, PowerIcon, User2 } from "lucide-react";
 import { useEffect, type JSX } from "react"
 import defaultIcon from "~/assets/default-icon.png"
 import type { Route } from "./+types/page";
-import { useFetcher, useRevalidator} from "react-router";
+import { useFetcher, useRevalidator, type ClientActionFunction} from "react-router";
 import { useDelayedStatus } from "./state";
 
 type OfflineStatus = "paused" | "creating" | "starting" | "pausing";
@@ -44,6 +44,7 @@ clientLoader.hydrate = true as const;
 
 async function getStatus() {
     const res = await fetch(import.meta.env.VITE_API_URL, {
+        mode: "cors",
         headers: { "Content-Type": "application/json" },
         method: "GET",
     });
@@ -60,35 +61,34 @@ async function startServer() {
         method: "POST",
     });
 }
-export const clientAction = startServer;
+export const clientAction: ClientActionFunction = startServer;
 
 export default function Page({loaderData: status} : Route.ComponentProps) {
     const {submit, state: fetcherState} = useFetcher();
     const {revalidate} = useRevalidator();
-
     if (fetcherState !== "idle") {
-        status = "starting";
+        status = "creating";
     }
 
     const displayStatus = useDelayedStatus(status);
 
     useEffect(() => {
-        if (status != "paused") {
-            const i = setInterval(revalidate, 2000);
-            return () => clearInterval(i);
-        }
-    }, [displayStatus])
+        const i = setInterval(revalidate, 10000);
+        return () => clearInterval(i);
+    }, [])
 
     return (
         <main className="flex justify-center pt-8 pb-4">
             <div className="flex flex-col gap-4">
-                <div className="flex place-content-between items-center">
+                {/* <div className="flex place-content-between items-center">
                     <div className="align-middle">Server Thing</div>
-                </div>
+                </div> */}
                 {
                     typeof displayStatus === "string" 
                         // ok since status must be on of the options
-                        ? <OfflineServerCard status={displayStatus as OfflineStatus} startServer={() => submit({}, {method: 'post'})}/> 
+                        ? <OfflineServerCard status={displayStatus as OfflineStatus} startServer={() => {
+                            return submit({}, {method: 'post'});
+                        }}/> 
                         : "motd" in displayStatus
                             ? <OnlineServerCard status={displayStatus}/>
                             : <div className="w-xl h-36 bg-mist-400"/>
@@ -105,7 +105,8 @@ function OnlineServerCard({status}: {status: OnlineStatus}): JSX.Element {
         </div>
         <div className="grow pl-4">
             <div className="flex place-content-between">
-                <div>{status.url}</div><div className="flex"><User2 className="mr-1"/> {status.players}/{status.maxPlayers}</div>
+                <div className="flex gap-2">{status.url}<Copy className="cursor-pointer stroke-3 stroke-teal-100 active:scale-95 active:opacity-75" onClick={() => navigator.clipboard.writeText(status.url)}/></div>
+                <div className="flex"><User2 className="mr-1"/> {status.players}/{status.maxPlayers}</div>
             </div>
             <div>
                 {status.motd}
