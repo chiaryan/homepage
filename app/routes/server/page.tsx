@@ -73,7 +73,7 @@ export default function Page({loaderData: status} : Route.ComponentProps) {
     const displayStatus = useDelayedStatus(status);
 
     useEffect(() => {
-        const i = setInterval(revalidate, 10000);
+        const i = setInterval(revalidate, 2000);
         return () => clearInterval(i);
     }, [])
 
